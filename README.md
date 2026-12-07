@@ -1,6 +1,6 @@
 # skills
 
-A small, composable collection of [Agent Skills](https://agentskills.io) for software engineering with coding agents — covering alignment, specification, work slicing, implementation, architectural decision records, high-signal code/PR review, and first-principles architectural audits.
+A small, composable collection of [Agent Skills](https://agentskills.io) for software engineering with coding agents — covering alignment, specification, work slicing, implementation, architectural decision records, high-signal code/PR review, first-principles architectural audits, and clean-room legacy migration.
 
 ## Design Philosophy
 
@@ -21,13 +21,14 @@ A small, composable collection of [Agent Skills](https://agentskills.io) for sof
 | [`implement`](./implement/SKILL.md) | Implement and verify a change from `.changes/<slug>/` (directly, wave-by-wave via parallel subagents, or one slice per session) or directly from a settled alignment. | Code & tests; updates `tasks.md` |
 | [`adr`](./adr/SKILL.md) | Record durable, cross-cutting architectural decisions in standard [MADR](https://adr.github.io/madr/) format with immutable history and superseding support. | `docs/adr/NNNN-<slug>.md` |
 
-### Review & Architecture
+### Review, Architecture & Migration
 
 | Skill | Purpose | Output |
 | --- | --- | --- |
 | [`review`](./review/SKILL.md) | High-F1 (recall & precision) read-only code review of local changes, branches, commits, or paths; scales to large diffs via triage, parallel discovery, and adversarial verification. | Report with verdict & continuous `#1`, `#2`… findings |
 | [`pr-review`](./pr-review/SKILL.md) | Wraps `review` for pull requests with forge CLI/MCP/git context intake, existing-thread deduplication, non-mutating inspection, and opt-in comment posting. | Local report; optional draft or submitted PR review |
 | [`rethink`](./rethink/SKILL.md) | Read-only, first-principles architectural and simplification audit to uncover bold redesigns, native framework replacements, and high-leverage deletions — verified against Chesterton's Fence. | Report with continuous `#1`, `#2`… proposals |
+| [`transmute`](./transmute/SKILL.md) | Read-only clean-room deconstruction and first-principles redesign brief for migrating legacy pages, modules, or whole apps into a target stack — separating behavioral core, drop/replace triage, and target-idiomatic redesign before `align`. | Capability map or clean-room brief with `#1`, `#2`… decisions |
 
 ## How They Fit Together
 
@@ -46,9 +47,12 @@ Larger / multi-session change:
      .changes/<slug>/tasks.md ──────┘
        (disposable — clean up before merge)
 
+Legacy migration / rebuild:
+  transmute ──▶ align ──▶ spec ──▶ [slice] ──▶ implement ──▶ review ──▶ [adr]
+
 Standalone:
   pr-review  (wraps `review` for pull requests)
-  rethink    (first-principles audit ──▶ direct follow-up or align ──▶ ...)
+  rethink    (first-principles in-place audit ──▶ direct follow-up or align ──▶ ...)
 ```
 
 ### Workspace Conventions
