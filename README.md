@@ -25,7 +25,7 @@ A small, composable collection of [Agent Skills](https://agentskills.io) for sof
 
 | Skill | Purpose | Output |
 | --- | --- | --- |
-| [`review`](./review/SKILL.md) | High-F1 (recall & precision) read-only code review of local changes, branches, commits, or paths; scales to large diffs via triage, parallel discovery, and adversarial verification. | Report with verdict & continuous `#1`, `#2`… findings |
+| [`review`](./review/SKILL.md) | High-signal, read-only code review of local changes (diffs, branches, commits) or existing code (files, modules, subsystems), scaling cleanly to large scopes with falsification against real code. | Report with continuous `#1`, `#2`… findings (`Must-Fix` / `Should-Fix`) & merge verdict for changes |
 | [`pr-review`](./pr-review/SKILL.md) | Wraps `review` for pull requests with forge CLI/MCP/git context intake, existing-thread deduplication, non-mutating inspection, and opt-in comment posting. | Local report; optional draft or submitted PR review |
 | [`rethink`](./rethink/SKILL.md) | Read-only, first-principles architectural and simplification audit to uncover bold redesigns, native framework replacements, and high-leverage deletions — verified against Chesterton's Fence. | Report with continuous `#1`, `#2`… proposals |
 | [`transmute`](./transmute/SKILL.md) | Read-only clean-room deconstruction and first-principles redesign brief for migrating legacy pages, modules, or whole apps into a target stack — separating behavioral core, drop/replace triage, and target-idiomatic redesign before `align`. | Capability map or clean-room brief with `#1`, `#2`… decisions |
@@ -51,6 +51,7 @@ Legacy migration / rebuild:
   transmute ──▶ align ──▶ spec ──▶ [slice] ──▶ implement ──▶ review ──▶ [adr]
 
 Standalone:
+  review     (defect, test-gap & structural review of existing files/modules)
   pr-review  (wraps `review` for pull requests)
   rethink    (first-principles in-place audit ──▶ direct follow-up or align ──▶ ...)
 ```
