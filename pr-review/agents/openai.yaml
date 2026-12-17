@@ -1,0 +1,4 @@
+interface:
+  display_name: "PR Review"
+  short_description: "Review a pinned GitHub pull request with fresh agents"
+  default_prompt: "Use $pr-review with fresh agents to review the GitHub pull request for my current branch."
