@@ -1,0 +1,4 @@
+interface:
+  display_name: "Change Review"
+  short_description: "Independent review of code changes and merge readiness"
+  default_prompt: "Use $change-review to review the current changes with fresh agents and assess merge readiness."

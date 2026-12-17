@@ -5,9 +5,9 @@ A small, composable collection of [Agent Skills](https://agentskills.io) for sof
 ## Design Philosophy
 
 - **Single responsibility with explicit stops.** Each skill owns one phase and stops cleanly when done instead of drifting into the next step.
-- **High signal, zero filler.** Dense instructions with no boilerplate templates or forced rituals; *"no actionable findings"* is explicitly treated as a valid outcome.
+- **High signal, zero filler.** Reviews report verified defects and identify gaps in the evidence. A review with no findings is a valid outcome.
 - **Grounded in reality.** Decisions, reviews, and simplification proposals are verified against actual code, callers, tests, installed dependency versions, and existing ADRs.
-- **Agent-agnostic and adaptive.** Follows the standard `SKILL.md` format (works with Claude Code, Codex, Antigravity, Cursor, OpenCode, etc.) and adapts gracefully whether subagents or forge CLIs are available.
+- **Portable skills.** Each skill follows the standard `SKILL.md` format. Both review skills require an agent that can delegate to fresh subagents without sharing conversation history.
 
 ## Skills
 
@@ -25,41 +25,41 @@ A small, composable collection of [Agent Skills](https://agentskills.io) for sof
 
 | Skill | Purpose | Output |
 | --- | --- | --- |
-| [`review`](./review/SKILL.md) | High-signal, read-only code review of local changes (diffs, branches, commits) or existing code (files, modules, subsystems), scaling cleanly to large scopes with falsification against real code. | Report with continuous `#1`, `#2`… findings (`Must-Fix` / `Should-Fix`) & merge verdict for changes |
-| [`pr-review`](./pr-review/SKILL.md) | Wraps `review` for pull requests with forge CLI/MCP/git context intake, existing-thread deduplication, non-mutating inspection, and opt-in comment posting. | Local report; optional draft or submitted PR review |
+| [`change-review`](./change-review/SKILL.md) | Review local changes, a commit range, a branch, or a supplied PR snapshot. Independent agents look for defects before seeing prior findings, then verify triggers and impact against the same revisions. | `READY`, `CHANGES_REQUESTED`, or `INCONCLUSIVE`, with evidence, required fixes, and coverage gaps |
+| [`pr-review`](./pr-review/SKILL.md) | Run `change-review` on a pinned GitHub.com pull request. Recheck earlier discussions and verify that the PR is still current before reporting. | Read-only local report with the code verdict, plus separate CI results, mergeability, and policy constraints |
 | [`rethink`](./rethink/SKILL.md) | Read-only, first-principles architectural and simplification audit to uncover bold redesigns, native framework replacements, and high-leverage deletions — verified against Chesterton's Fence. | Report with continuous `#1`, `#2`… proposals |
 | [`transmute`](./transmute/SKILL.md) | Read-only clean-room deconstruction and first-principles redesign brief for migrating legacy pages, modules, or whole apps into a target stack — separating behavioral core, drop/replace triage, and target-idiomatic redesign before `align`. | Capability map or clean-room brief with `#1`, `#2`… decisions |
 
 ## How They Fit Together
 
-Every skill works standalone, and the delivery skills compose cleanly depending on the size of the change:
+The delivery workflow depends on the size of the change. For a GitHub.com pull request, use `pr-review` in the review step. It runs `change-review` for you.
 
 ```text
 Small change:
-  align ──▶ implement ──▶ review
+  align ──▶ implement ──▶ change-review
 
 Larger / multi-session change:
-  align ──▶ spec ──▶ [slice] ──▶ implement ──▶ review ──▶ [adr]
-             │         │            │                       │
-             ▼         ▼            │                       ▼
-     .changes/<slug>/spec.md        │              docs/adr/NNNN-*.md
-     .changes/<slug>/refs/          │               (durable history)
+  align ──▶ spec ──▶ [slice] ──▶ implement ──▶ change-review ──▶ [adr]
+             │         │            │                              │
+             ▼         ▼            │                              ▼
+     .changes/<slug>/spec.md        │                     docs/adr/NNNN-*.md
+     .changes/<slug>/refs/          │                      (durable history)
      .changes/<slug>/tasks.md ──────┘
        (disposable — clean up before merge)
 
 Legacy migration / rebuild:
-  transmute ──▶ align ──▶ spec ──▶ [slice] ──▶ implement ──▶ review ──▶ [adr]
+  transmute ──▶ align ──▶ spec ──▶ [slice] ──▶ implement ──▶ change-review ──▶ [adr]
 
-Standalone:
-  review     (defect, test-gap & structural review of existing files/modules)
-  pr-review  (wraps `review` for pull requests)
-  rethink    (first-principles in-place audit ──▶ direct follow-up or align ──▶ ...)
+Other entry points:
+  change-review  (first review or follow-up on a local diff, branch, or commit range)
+  pr-review      (GitHub.com PR by URL, OWNER/REPO#N, number, or current branch)
+  rethink        (first-principles audit of existing code ──▶ direct follow-up or align ──▶ ...)
 ```
 
 ### Workspace Conventions
 
 - **`.changes/<slug>/`** — Disposable working folder for an active change (`spec.md`, optional `tasks.md`, optional `refs/`). Kept in place through implementation, review, and ADR capture, then removed before merge.
-- **`docs/adr/`** — Permanent, immutable architectural decision log (`NNNN-<kebab-slug>.md`) in MADR format. Accepted ADRs are read as real constraints by `implement`, `review`, and `rethink`, and replaced only by superseding rather than rewriting.
+- **`docs/adr/`** — Permanent, immutable architectural decision log (`NNNN-<kebab-slug>.md`) in MADR format. `implement` and `rethink` read accepted ADRs as constraints. Pass relevant ADRs to `change-review` as review constraints. Supersede accepted decisions with new records.
 
 ## Installation
 
@@ -74,11 +74,15 @@ npx skills add rlandgrebe/skills
 # Install globally for your user
 npx skills add rlandgrebe/skills -g
 
-# Install specific skills
-npx skills add rlandgrebe/skills --skill align --skill review
+# Install both review skills
+npx skills add rlandgrebe/skills --skill change-review --skill pr-review
 ```
 
-> **Note:** `pr-review` wraps `review`, so install both if adding skills selectively.
+### Review requirements
+
+- Both skills need fresh, independent subagents for discovery and verification. If the agent cannot ensure isolation, the review is `INCONCLUSIVE`.
+- `change-review` replaces `review` and requires a change to compare. Its optional [Git inventory helper](./change-review/scripts/scope.py) uses Python 3.
+- `pr-review` requires `change-review`, Python 3.11+, a recent Git version, a POSIX environment, and HTTPS access to GitHub.com. Public PRs can use anonymous access. Private PRs and PRs with more than 250 commits require an authenticated [GitHub CLI](https://cli.github.com/). See [access and recovery](./pr-review/references/recovery.md).
 
 ### Manual Installation
 
@@ -86,7 +90,9 @@ Clone the repository and symlink or copy the skill directories you want into you
 
 ```bash
 git clone https://github.com/rlandgrebe/skills.git
-ln -s "$PWD/skills/align" ~/.agents/skills/align
+mkdir -p ~/.agents/skills
+ln -s "$PWD/skills/change-review" ~/.agents/skills/change-review
+ln -s "$PWD/skills/pr-review" ~/.agents/skills/pr-review
 ```
 
 ## License
