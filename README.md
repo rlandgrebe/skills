@@ -16,9 +16,8 @@ A small, composable collection of [Agent Skills](https://agentskills.io) for sof
 | Skill | Purpose | Artifacts |
 | --- | --- | --- |
 | [`align`](./align/SKILL.md) | Reach genuine shared understanding of a problem, idea, or plan before taking action — read-only dialogue grounded in facts, one focused question at a time, with honest trade-offs. | *(conversation only)* |
-| [`spec`](./spec/SKILL.md) | Freeze a settled alignment into a self-contained, disposable change spec distinguishing locked decisions from open defaults, while preserving tangible references intact. | `.changes/<slug>/spec.md`, `.changes/<slug>/refs/` |
-| [`slice`](./slice/SKILL.md) | *(Optional)* Break a substantial spec into coarse, independently verifiable, session-sized work packages with explicit dependencies and handoff notes. | `.changes/<slug>/tasks.md` |
-| [`implement`](./implement/SKILL.md) | Implement and verify a change from `.changes/<slug>/` (directly, wave-by-wave via parallel subagents, or one slice per session) or directly from a settled alignment. | Code & tests; updates `tasks.md` |
+| [`spec`](./spec/SKILL.md) | Turn an agreed change into a verifiable spec and a plan of one or more session-sized slices. | `.changes/<slug>/spec.md`, `tasks.md`, optional `refs/` |
+| [`implement`](./implement/SKILL.md) | Implement and verify a settled change directly, one slice at a time, or in parallel when dependencies allow. | Code, tests and progress in `tasks.md` |
 | [`adr`](./adr/SKILL.md) | Record durable, cross-cutting architectural decisions in standard [MADR](https://adr.github.io/madr/) format with immutable history and superseding support. | `docs/adr/NNNN-<slug>.md` |
 
 ### Review, Architecture & Migration
@@ -35,20 +34,14 @@ A small, composable collection of [Agent Skills](https://agentskills.io) for sof
 The delivery workflow depends on the size of the change. For a GitHub.com pull request, use `pr-review` in the review step. It runs `change-review` for you.
 
 ```text
-Small change:
+Direct implementation:
   align ──▶ implement ──▶ change-review
 
-Larger / multi-session change:
-  align ──▶ spec ──▶ [slice] ──▶ implement ──▶ change-review ──▶ [adr]
-             │         │            │                              │
-             ▼         ▼            │                              ▼
-     .changes/<slug>/spec.md        │                     docs/adr/NNNN-*.md
-     .changes/<slug>/refs/          │                      (durable history)
-     .changes/<slug>/tasks.md ──────┘
-       (disposable — clean up before merge)
+Change with a written handoff:
+  align ──▶ spec ──▶ implement ──▶ change-review ──▶ [adr]
 
 Legacy migration / rebuild:
-  transmute ──▶ align ──▶ spec ──▶ [slice] ──▶ implement ──▶ change-review ──▶ [adr]
+  transmute ──▶ align ──▶ spec ──▶ implement ──▶ change-review ──▶ [adr]
 
 Other entry points:
   change-review  (first review or follow-up on a local diff, branch, or commit range)
@@ -56,9 +49,16 @@ Other entry points:
   rethink        (first-principles audit of existing code ──▶ direct follow-up or align ──▶ ...)
 ```
 
+### Change handoff
+
+`spec` replaces the separate `slice` skill. A single invocation produces both Markdown files, even when the change fits in one session. You can also point `spec` at an existing change to add or revise its plan.
+
+- `spec.md` captures the intent, boundaries, decisions and observable acceptance criteria (`AC1`, `AC2`, …). Original design artifacts and examples go in `refs/` when available.
+- `tasks.md` links each slice (`S1`, `S2`, …) to its criteria, prerequisites and verification. A fresh agent can pick a ready slice without the original conversation. Unresolved decisions and missing inputs block only the affected work and its dependents.
+
 ### Workspace Conventions
 
-- **`.changes/<slug>/`** — Disposable working folder for an active change (`spec.md`, optional `tasks.md`, optional `refs/`). Kept in place through implementation, review, and ADR capture, then removed before merge.
+- **`.changes/<slug>/`** — Keep the handoff through implementation, review and ADR capture. Remove it before merge.
 - **`docs/adr/`** — Permanent, immutable architectural decision log (`NNNN-<kebab-slug>.md`) in MADR format. `implement` and `rethink` read accepted ADRs as constraints. Pass relevant ADRs to `change-review` as review constraints. Supersede accepted decisions with new records.
 
 ## Installation
